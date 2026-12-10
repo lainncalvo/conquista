@@ -37,6 +37,14 @@ const OSM_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 const OSM_ATTR = '© OpenStreetMap contributors'
 const EMPTY_LINE = '#9aa3b5'
 const MOVE_CANCEL_PX = 10
+// F13: flash al conquistar y cascada del encierro.
+const FLASH_MS = 300
+const CASCADE_STEP_MS = 40
+const CASCADE_MAX_MS = 700
+
+function reducedMotion(): boolean {
+  return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+}
 
 type CellFC = FeatureCollection<Polygon, { x: number; y: number }>
 
@@ -76,6 +84,9 @@ export default function GameMap(props: GameMapProps) {
   const idsRef = useRef<Map<string, number>>(new Map())
   const appliedRef = useRef<Map<string, Cell>>(new Map())
   const appliedProgressRef = useRef<Map<string, number>>(new Map())
+  const flashRef = useRef<Map<number, number>>(new Map())
+  const flashRafRef = useRef(0)
+  const fxTimersRef = useRef<Set<number>>(new Set())
   const latestRef = useRef(props)
   latestRef.current = props
   const [attribution, setAttribution] = useState(ESRI_ATTR)
@@ -212,6 +223,16 @@ export default function GameMap(props: GameMapProps) {
           ],
         },
       })
+      // F13: brillo blanco de 300 ms al conquistar (feature-state `flash` 1 → 0).
+      m.addLayer({
+        id: 'cells-flash',
+        type: 'fill',
+        source: 'cells',
+        paint: {
+          'fill-color': '#ffffff',
+          'fill-opacity': ['*', 0.75, ['coalesce', ['feature-state', 'flash'], 0]],
+        },
+      })
       m.addLayer({
         id: 'cells-line',
         type: 'line',
@@ -323,6 +344,11 @@ export default function GameMap(props: GameMapProps) {
 
     return () => {
       window.clearInterval(pulseTimer)
+      cancelAnimationFrame(flashRafRef.current)
+      flashRafRef.current = 0
+      flashRef.current.clear()
+      for (const t of fxTimersRef.current) window.clearTimeout(t)
+      fxTimersRef.current.clear()
       el.removeEventListener('contextmenu', onContextMenu)
       readyRef.current = false
       mapRef.current = null
@@ -340,13 +366,62 @@ export default function GameMap(props: GameMapProps) {
     const applied = appliedRef.current
     const ids = idsRef.current
     const now = Date.now()
+    const fx = !reducedMotion()
+    const conquered: { key: string; id: number; c: Cell }[] = []
     for (const [key, c] of cur) {
-      if (applied.get(key) === c) continue
+      const prev = applied.get(key)
+      if (prev === c) continue
       const id = ids.get(key)
       if (id === undefined) continue
-      m.setFeatureState({ source: 'cells', id }, cellState(c, now))
       applied.set(key, c)
+      // Solo animamos cambios de dueño después de la carga inicial.
+      if (fx && prev && c.owner && prev.owner !== c.owner) conquered.push({ key, id, c })
+      else m.setFeatureState({ source: 'cells', id }, cellState(c, now))
     }
+    if (conquered.length === 0) return
+    // Encierro: varias celdas a la vez → aparecen en cascada (barrido en diagonal).
+    conquered.sort((a, b) => a.c.x + a.c.y - (b.c.x + b.c.y))
+    const step = Math.min(CASCADE_STEP_MS, CASCADE_MAX_MS / conquered.length)
+    conquered.forEach(({ key, id, c }, i) => {
+      const show = () => {
+        if (mapRef.current !== m || appliedRef.current.get(key) !== c) return
+        m.setFeatureState({ source: 'cells', id }, cellState(c, Date.now()))
+        flashCell(id)
+      }
+      if (i === 0) return show()
+      const t = window.setTimeout(() => {
+        fxTimersRef.current.delete(t)
+        show()
+      }, Math.round(i * step))
+      fxTimersRef.current.add(t)
+    })
+  }
+
+  function flashCell(id: number) {
+    const m = mapRef.current
+    if (!m) return
+    flashRef.current.set(id, performance.now())
+    m.setFeatureState({ source: 'cells', id }, { flash: 1 })
+    if (flashRafRef.current) return
+    const loop = () => {
+      const mm = mapRef.current
+      if (!mm) {
+        flashRafRef.current = 0
+        return
+      }
+      const t = performance.now()
+      for (const [fid, start] of flashRef.current) {
+        const k = (t - start) / FLASH_MS
+        if (k >= 1) {
+          mm.setFeatureState({ source: 'cells', id: fid }, { flash: 0 })
+          flashRef.current.delete(fid)
+        } else {
+          mm.setFeatureState({ source: 'cells', id: fid }, { flash: 1 - k })
+        }
+      }
+      flashRafRef.current = flashRef.current.size > 0 ? requestAnimationFrame(loop) : 0
+    }
+    flashRafRef.current = requestAnimationFrame(loop)
   }
 
   function syncProgress() {
