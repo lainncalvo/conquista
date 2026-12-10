@@ -8,6 +8,7 @@ import ScoreBar from './ScoreBar'
 import EnclosureBanner from './EnclosureBanner'
 import IslandAlert from './IslandAlert'
 import ProfileSheet from './ProfileSheet'
+import Tutorial, { tutorialDone } from './Tutorial'
 import OnlinePill from '../room/OnlinePill'
 import Feed from '../room/Feed'
 import Shield from '../components/Shield'
@@ -40,6 +41,7 @@ export default function GameScreen({ mapId, teamId, onBack }: GameScreenProps) {
   const fingerRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 })
   // Ayuda la primera vez: se va con la primera conquista (useConquest guarda hintHold = 1).
   const [hintOn, setHintOn] = useState(() => readHint() !== '1')
+  const [tutorialOn, setTutorialOn] = useState(() => !tutorialDone())
   useEffect(() => {
     if (hintOn && readHint() === '1') setHintOn(false)
   }, [cells, hintOn])
@@ -133,7 +135,7 @@ export default function GameScreen({ mapId, teamId, onBack }: GameScreenProps) {
       )}
 
       {/* Ayuda la primera vez: tu base queda en el centro; la flechita apunta hacia ella. */}
-      {hintOn && (
+      {hintOn && !tutorialOn && (
         <div
           style={{
             position: 'absolute',
@@ -278,6 +280,8 @@ export default function GameScreen({ mapId, teamId, onBack }: GameScreenProps) {
       <EnclosureBanner event={lastEnclosed} />
 
       <Toast message={toast} />
+
+      {tutorialOn && <Tutorial teams={teams} teamId={teamId} onDone={() => setTutorialOn(false)} />}
 
       {profileOpen && (
         <ProfileSheet mapId={mapId} teamId={teamId} teams={teams} onClose={() => setProfileOpen(false)} />
