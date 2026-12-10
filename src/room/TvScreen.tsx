@@ -5,6 +5,7 @@ import { useLang } from '../i18n'
 import { supabase } from '../lib/supabase'
 import { useCells } from '../game/useCells'
 import GameMap from '../game/GameMap'
+import { usePulse } from '../game/usePulse'
 import Shield from '../components/Shield'
 import Feed from './Feed'
 import { usePresence } from './usePresence'
@@ -38,6 +39,7 @@ export default function TvScreen({ mapId }: TvScreenProps) {
   const t = TEXT[lang]
   const { map, teams, cells } = useCells(mapId)
   const presence = usePresence(mapId)
+  const { pulses } = usePulse(mapId) // la TV solo lee; nunca llama a sendTap
   const [qr, setQr] = useState('')
   const [idle, setIdle] = useState(false)
   const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight })
@@ -212,6 +214,7 @@ export default function TvScreen({ mapId }: TvScreenProps) {
             teams={teams}
             cells={cells}
             interactive={false}
+            pulses={pulses}
             focus={{ lng: map.view_lng, lat: map.view_lat, zoom: map.view_zoom + 0.35 }}
           />
         ) : (
