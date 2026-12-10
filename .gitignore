@@ -29,3 +29,4 @@ dist-ssr
 supabase/.temp
 scripts/data/
 .DS_Store
+.claude/
