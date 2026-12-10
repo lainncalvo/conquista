@@ -43,6 +43,7 @@ export default function EnclosureBanner({ event }: EnclosureBannerProps) {
     >
       <div
         key={shown.at}
+        className="fx-banner-pop"
         style={{
           transform: 'rotate(-3deg)',
           maxWidth: 'calc(100vw - 32px)',

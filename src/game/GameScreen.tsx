@@ -103,6 +103,7 @@ export default function GameScreen({ mapId, teamId, onBack }: GameScreenProps) {
           height="80"
           viewBox="0 0 80 80"
           aria-hidden="true"
+          className={pressValue >= 1 ? 'fx-ring fx-ring-done' : 'fx-ring'}
           style={{
             position: 'absolute',
             left: fingerRef.current.x - 40,
@@ -123,6 +124,7 @@ export default function GameScreen({ mapId, teamId, onBack }: GameScreenProps) {
             strokeWidth="5"
             strokeLinecap="round"
             strokeDasharray={`${pressValue * 213.6} 213.6`}
+            style={{ filter: `drop-shadow(0 0 4px ${ringColor})` }}
           />
         </svg>
       )}
