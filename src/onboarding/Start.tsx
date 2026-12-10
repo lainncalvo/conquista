@@ -1,5 +1,6 @@
 import { APP_NAME, TAGLINE } from '../config'
 import { useLang } from '../i18n'
+import MapPreview from './MapPreview'
 
 export type StartProps = { onPlay: () => void }
 
@@ -35,14 +36,23 @@ export default function Start({ onPlay }: StartProps) {
       className="screen"
       style={{
         position: 'relative', overflow: 'hidden',
-        background: 'radial-gradient(ellipse at 70% 20%, rgba(30,79,216,0.35), transparent 55%), radial-gradient(ellipse at 20% 45%, rgba(215,38,61,0.3), transparent 55%), #0B0D12',
+        background: '#0B0D12',
       }}
     >
+      <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+        <MapPreview mapId="rosario" height="100%" zoomOut={1.1} />
+      </div>
+      <div
+        style={{
+          position: 'absolute', inset: 0, pointerEvents: 'none',
+          background: 'linear-gradient(to bottom, rgba(11,13,18,.15) 0%, transparent 25%, rgba(11,13,18,.75) 60%, #0B0D12 78%)',
+        }}
+      />
       <div
         role="group"
         aria-label={t.langLabel}
         style={{
-          alignSelf: 'flex-end', display: 'flex', alignItems: 'center', gap: 4, padding: 4,
+          position: 'relative', zIndex: 1, alignSelf: 'flex-end', display: 'flex', alignItems: 'center', gap: 4, padding: 4,
           borderRadius: 16, background: 'rgba(11,13,18,0.88)', border: '1px solid #2A3040',
         }}
       >
@@ -57,7 +67,7 @@ export default function Start({ onPlay }: StartProps) {
 
       <div style={{ flex: 1 }} />
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 32, paddingBottom: 24 }}>
+      <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', gap: 32, paddingBottom: 24 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <h1 className="display" style={{ margin: 0, fontSize: 68, lineHeight: 0.9, letterSpacing: 0.5 }}>
             {APP_NAME}
