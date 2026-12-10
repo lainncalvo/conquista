@@ -1,4 +1,5 @@
 // F08 smoke test: encierro en el mapa `test` + tiempos del atajo en Rosario.
+// F19: islas en peligro (sin rescate y con rescate) en el mapa `test`.
 // Uso: node scripts/smoke.mjs  (lee .env.local)
 // Nota: la parte de Rosario conquista unas celdas al lado de una base.
 // Después corré: npx supabase db query --remote "select reset_map('rosario')"
@@ -57,6 +58,17 @@ async function ownerOf(sb, map, x, y) {
   return data?.owner ?? null
 }
 
+async function threatOf(sb, map, x, y) {
+  const { data } = await sb.from('cells').select('owner,threat_team,threat_until').eq('map_id', map).eq('x', x).eq('y', y).single()
+  return data ?? {}
+}
+
+async function stolenOf(sb, map) {
+  const { data: s } = await sb.auth.getSession()
+  const { data } = await sb.from('memberships').select('cells_stolen').eq('map_id', map).eq('user_id', s.session.user.id).single()
+  return data?.cells_stolen ?? 0
+}
+
 const tag = Math.random().toString(36).slice(2, 7)
 
 // ---------- 1. Encierro en el mapa test ----------
@@ -103,9 +115,51 @@ check(ra.ok === true && ra.stolen >= 1, `test_a roba (7,6) -> ${JSON.stringify(r
 const ra2 = await conquer(a, 'test', 7, 4)
 const ra3 = await conquer(a, 'test', 8, 4)
 const ra4 = await conquer(a, 'test', 8, 5, null)
-check(ra4.ok === true && ra4.stolen >= 1, `test_a cierra el anillo alrededor de (7,5) -> ${JSON.stringify(ra4)}`)
+check(ra4.ok === true && ra4.threatened >= 1, `test_a cierra el anillo alrededor de (7,5) -> ${JSON.stringify(ra4)}`)
 check(ra2.ok && ra3.ok, 'conquistas intermedias ok')
-check((await ownerOf(a, 'test', 7, 5)) === 'test_a', 'isla (7,5) pasa a test_a')
+
+// ---------- 3b. F19: isla en peligro, sin rescate ----------
+console.log('\n# F19: isla en peligro, sin rescate')
+const t75 = await threatOf(a, 'test', 7, 5)
+check(t75.owner === 'test_b' && t75.threat_team === 'test_a' && !!t75.threat_until,
+  `(7,5) sigue de test_b y está en peligro -> ${JSON.stringify(t75)}`)
+const stolenBefore = await stolenOf(a, 'test')
+const early = await rpc(anon, 'resolve_threats', { p_map: 'test' })
+check(early.data?.ok === true && early.data.flipped === 0, `resolve_threats antes de tiempo no cambia nada -> ${JSON.stringify(early.data)}`)
+console.log('  esperando 10,5 s...')
+await sleep(10500)
+const res1 = await rpc(anon, 'resolve_threats', { p_map: 'test' })
+check(res1.data?.ok === true && res1.data.flipped >= 1, `resolve_threats -> ${JSON.stringify(res1.data)}`)
+check((await ownerOf(a, 'test', 7, 5)) === 'test_a', 'isla (7,5) pasa a test_a a los 10 s')
+const stolenAfter = await stolenOf(a, 'test')
+check(stolenAfter > stolenBefore, `cells_stolen de test_a sube (${stolenBefore} -> ${stolenAfter})`)
+const { data: isl } = await anon.from('captures').select('kind,enclosed').eq('map_id', 'test').eq('kind', 'island')
+  .order('created_at', { ascending: false }).limit(1)
+check(isl?.length === 1 && isl[0].enclosed >= 1, `captures tiene una fila kind = 'island' -> ${JSON.stringify(isl)}`)
+
+// ---------- 3c. F19: isla en peligro, con rescate ----------
+console.log('\n# F19: isla en peligro, con rescate')
+await rpc(anon, 'reset_test_map', {})
+await sleep(320)
+for (const [x, y] of [[7, 6], [7, 5]]) {
+  const r = await conquer(b, 'test', x, y)
+  check(r.ok === true, `test_b conquista (${x},${y})`)
+}
+for (const [x, y, e] of [[4, 4], [5, 4], [6, 4], [6, 5], [6, 6], [7, 6, 'test_b'], [7, 4], [8, 4]]) {
+  const r = await conquer(a, 'test', x, y, e ?? null)
+  check(r.ok === true, `test_a conquista (${x},${y}) -> ${JSON.stringify(r)}`)
+}
+const close = await conquer(a, 'test', 8, 5)
+check(close.ok === true && close.threatened >= 1, `test_a rodea (7,5) -> ${JSON.stringify(close)}`)
+const rescue = await conquer(b, 'test', 7, 6, 'test_a')
+check(rescue.ok === true, `test_b roba (7,6) y reconecta la isla -> ${JSON.stringify(rescue)}`)
+const t75b = await threatOf(b, 'test', 7, 5)
+check(t75b.owner === 'test_b' && !t75b.threat_until, `la amenaza se borra al instante -> ${JSON.stringify(t75b)}`)
+console.log('  esperando 10,5 s...')
+await sleep(10500)
+const res2 = await rpc(anon, 'resolve_threats', { p_map: 'test' })
+check(res2.data?.ok === true && res2.data.flipped === 0, `resolve_threats no gana nada -> ${JSON.stringify(res2.data)}`)
+check((await ownerOf(a, 'test', 7, 5)) === 'test_b', 'la isla (7,5) sigue de test_b')
 
 const testAvg = times.reduce((s, t) => s + t, 0) / times.length
 console.log(`\nPromedio conquer en test: ${testAvg.toFixed(0)} ms (${times.length} llamadas)`)
