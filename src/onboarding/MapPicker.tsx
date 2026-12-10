@@ -2,13 +2,15 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useLang } from '../i18n'
 import Shield from '../components/Shield'
+import MapPreview from './MapPreview'
+import { usePresence } from '../room/usePresence'
 import type { MapRow, Team } from '../types'
 
 export type MapPickerProps = { onPick: (mapId: string) => void }
 
 const TEXT = {
-  es: { step: 'Paso 2 de 3', title: 'Elegí un mapa', live: 'Jugá ahora', soon: 'Próximamente', loading: 'Cargando…', playIn: 'Jugar en' },
-  en: { step: 'Step 2 of 3', title: 'Pick a map', live: 'Play now', soon: 'Coming soon', loading: 'Loading…', playIn: 'Play in' },
+  es: { step: 'Paso 2 de 3', title: 'Elegí un mapa', live: 'Jugá ahora', soon: 'Próximamente', loading: 'Cargando…', playIn: 'Jugar en', playing: 'jugando ahora' },
+  en: { step: 'Step 2 of 3', title: 'Pick a map', live: 'Play now', soon: 'Coming soon', loading: 'Loading…', playIn: 'Play in', playing: 'playing now' },
 }
 
 type Data = {
@@ -16,6 +18,23 @@ type Data = {
   teams: Team[]
   owned: Record<string, Record<string, number>> // map -> team -> celdas
   totals: Record<string, number>
+}
+
+function LivePill({ mapId, label }: { mapId: string; label: string }) {
+  const { total } = usePresence(mapId)
+  return (
+    <div
+      role="status"
+      style={{
+        position: 'absolute', left: 12, top: 12, display: 'flex', alignItems: 'center', gap: 8,
+        padding: '6px 12px 6px 10px', borderRadius: 999, background: 'rgba(16,19,27,0.9)',
+        fontSize: 15, fontWeight: 600, zIndex: 2,
+      }}
+    >
+      <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--online)' }} />
+      {total} {label}
+    </div>
+  )
 }
 
 export default function MapPicker({ onPick }: MapPickerProps) {
@@ -85,8 +104,6 @@ export default function MapPicker({ onPick }: MapPickerProps) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         {live.map((m) => {
           const mt = data!.teams.filter((x) => x.map_id === m.id)
-          const c1 = mt[0]?.color_primary ?? '#1E4FD8'
-          const c2 = mt[1]?.color_primary ?? '#D7263D'
           return (
             <button
               key={m.id}
@@ -99,22 +116,9 @@ export default function MapPicker({ onPick }: MapPickerProps) {
                 overflow: 'hidden', cursor: 'pointer', width: '100%',
               }}
             >
-              <div
-                style={{
-                  position: 'relative', height: 188, width: '100%',
-                  background: `linear-gradient(135deg, ${c1}66, #10131A 50%, ${c2}66)`,
-                }}
-              >
-                <div
-                  style={{
-                    position: 'absolute', left: 12, top: 12, display: 'flex', alignItems: 'center', gap: 8,
-                    padding: '6px 12px 6px 10px', borderRadius: 999, background: 'rgba(16,19,27,0.9)',
-                    fontSize: 15, fontWeight: 600,
-                  }}
-                >
-                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--online)' }} />
-                  {t.live}
-                </div>
+              <div style={{ position: 'relative', height: 188, width: '100%' }}>
+                <MapPreview mapId={m.id} height={188} />
+                <LivePill mapId={m.id} label={t.playing} />
               </div>
               <div style={{ padding: '14px 16px 16px', display: 'flex', flexDirection: 'column', gap: 12, width: '100%' }}>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>

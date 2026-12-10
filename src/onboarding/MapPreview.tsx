@@ -1,0 +1,24 @@
+import { useCells } from '../game/useCells'
+import GameMap from '../game/GameMap'
+
+export type MapPreviewProps = { mapId: string; height: number }
+
+// F14: vista previa en vivo del mapa (sin interacción). Reusa useCells y GameMap.
+export default function MapPreview({ mapId, height }: MapPreviewProps) {
+  const { map, teams, cells, loading } = useCells(mapId)
+  const ready = !!map && !loading
+
+  return (
+    <div style={{ position: 'relative', width: '100%', height, overflow: 'hidden', background: '#0b0d12', pointerEvents: 'none' }}>
+      {ready ? (
+        <GameMap map={map} teams={teams} cells={cells} interactive={false} />
+      ) : (
+        <div className="map-preview-shimmer" style={{ position: 'absolute', inset: 0 }} />
+      )}
+      <style>{`
+        @keyframes map-preview-glow { 0%,100% { opacity: .35 } 50% { opacity: .75 } }
+        .map-preview-shimmer { background: linear-gradient(135deg, #151a24, #0b0d12 50%, #151a24); animation: map-preview-glow 1.6s ease-in-out infinite; }
+      `}</style>
+    </div>
+  )
+}
