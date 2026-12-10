@@ -19,7 +19,7 @@ const TEXT = {
 }
 
 // Tonos claros para leer sobre el panel oscuro.
-const LIGHT: Record<string, string> = { '#D7263D': '#FF7A8A', '#0B3D91': '#8FB0FF' }
+const LIGHT: Record<string, string> = { '#D7263D': '#FF7A8A', '#1E4FD8': '#8FB0FF', '#0B3D91': '#8FB0FF' }
 function lightColor(c: string): string {
   return LIGHT[c.toUpperCase()] ?? c
 }
@@ -40,6 +40,14 @@ export default function TvScreen({ mapId }: TvScreenProps) {
   const presence = usePresence(mapId)
   const [qr, setQr] = useState('')
   const [idle, setIdle] = useState(false)
+  const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight })
+  const scale = Math.min(size.w / 1920, size.h / 1080)
+
+  useEffect(() => {
+    const onResize = () => setSize({ w: window.innerWidth, h: window.innerHeight })
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
 
   const url = `${location.origin}/?map=${mapId}`
   const shortUrl = url.replace(/^https?:\/\//, '')
@@ -108,18 +116,30 @@ export default function TvScreen({ mapId }: TvScreenProps) {
   return (
     <div
       className={'tv-root' + (idle ? ' tv-idle' : '')}
-      style={{ position: 'fixed', inset: 0, display: 'flex', background: '#0B0D12', color: '#F4F5F7', overflow: 'hidden' }}
+      style={{ position: 'fixed', inset: 0, background: '#0B0D12', overflow: 'hidden' }}
     >
       <style>{CSS}</style>
+      <div
+        style={{
+          position: 'absolute',
+          left: 0,
+          top: 0,
+          width: 1920,
+          height: 1080,
+          display: 'flex',
+          color: '#F4F5F7',
+          transformOrigin: '0 0',
+          transform: `translate(${(size.w - 1920 * scale) / 2}px, ${(size.h - 1080 * scale) / 2}px) scale(${scale})`,
+        }}
+      >
 
       {/* Columna del QR */}
       <div
         style={{
-          width: '30%',
-          minWidth: 360,
-          maxWidth: 576,
+          width: 576,
+          flex: 'none',
           boxSizing: 'border-box',
-          padding: '4vh 3vw',
+          padding: '64px 56px',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
@@ -129,13 +149,13 @@ export default function TvScreen({ mapId }: TvScreenProps) {
         }}
       >
         <div>
-          <div style={{ ...display, fontSize: 'min(5.4vw, 9.6vh)', lineHeight: 1 }}>{APP_NAME}</div>
-          <div style={{ fontSize: 'min(1.45vw, 2.6vh)', color: '#C9CED8', marginTop: 12 }}>{TAGLINE[lang]}</div>
+          <div style={{ ...display, fontSize: 104, lineHeight: 1 }}>{APP_NAME}</div>
+          <div style={{ fontSize: 28, color: '#C9CED8', marginTop: 12 }}>{TAGLINE[lang]}</div>
         </div>
-        <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2.4vh' }}>
+        <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 24 }}>
           <div
             style={{
-              width: 'min(23.3vw, 41vh)',
+              width: 448,
               aspectRatio: '1',
               background: '#fff',
               borderRadius: 28,
@@ -144,12 +164,12 @@ export default function TvScreen({ mapId }: TvScreenProps) {
           >
             {qr && <img src={qr} alt={url} style={{ width: '100%', height: '100%', display: 'block' }} />}
           </div>
-          <div style={{ fontSize: 'min(2.1vw, 3.7vh)', fontWeight: 700, wordBreak: 'break-all' }}>{shortUrl}</div>
+          <div style={{ fontSize: 40, fontWeight: 700, wordBreak: 'break-all' }}>{shortUrl}</div>
         </div>
         <div
           style={{
             ...display,
-            fontSize: 'min(1.9vw, 3.3vh)',
+            fontSize: 36,
             color: '#FFD166',
             display: 'flex',
             alignItems: 'center',
@@ -184,16 +204,16 @@ export default function TvScreen({ mapId }: TvScreenProps) {
         <div
           style={{
             position: 'absolute',
-            top: 'min(2.9vh, 32px)',
-            left: 'min(1.7vw, 32px)',
-            right: 'min(1.7vw, 32px)',
+            top: 32,
+            left: 32,
+            right: 32,
             boxSizing: 'border-box',
-            padding: '2vh 28px',
+            padding: '20px 28px',
             borderRadius: 20,
             background: 'rgba(16,19,27,0.9)',
             display: 'flex',
             flexDirection: 'column',
-            gap: '1.4vh',
+            gap: 14,
             pointerEvents: 'none',
           }}
         >
@@ -202,12 +222,12 @@ export default function TvScreen({ mapId }: TvScreenProps) {
               const last = i === teams.length - 1 && teams.length > 1
               const parts = [
                 <Shield key="s" team={tm} size={64} />,
-                <span key="n" style={{ fontSize: 'min(2.1vw, 3.7vh)', fontWeight: 700, color: lightColor(tm.color_primary) }}>
+                <span key="n" style={{ fontSize: 40, fontWeight: 700, color: lightColor(tm.color_primary) }}>
                   {tm.name}
                 </span>,
                 <span
                   key="p"
-                  style={{ ...display, fontSize: 'min(3.4vw, 5.9vh)', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}
+                  style={{ ...display, fontSize: 64, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}
                 >
                   {pctText(pcts[i])}
                 </span>,
@@ -231,7 +251,7 @@ export default function TvScreen({ mapId }: TvScreenProps) {
               )
             })}
           </div>
-          <div style={{ fontSize: 'min(1.45vw, 2.6vh)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+          <div style={{ fontSize: 28, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
             <span>
               <span style={{ color: '#4ADE80' }}>●</span> {presence.total} {t.playing}
             </span>
@@ -247,14 +267,15 @@ export default function TvScreen({ mapId }: TvScreenProps) {
         <div
           style={{
             position: 'absolute',
-            right: 'min(1.7vw, 32px)',
-            bottom: 'min(4vh, 40px)',
-            width: 'min(28vw, 540px)',
+            right: 32,
+            bottom: 40,
+            width: 540,
             pointerEvents: 'none',
           }}
         >
           <Feed mapId={mapId} teams={teams} variant="tv" limit={5} />
         </div>
+      </div>
       </div>
     </div>
   )
