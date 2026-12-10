@@ -212,9 +212,6 @@ export default function GameScreen({ mapId, teamId, onBack }: GameScreenProps) {
         <div style={{ flex: 1, minWidth: 0, display: 'flex', pointerEvents: 'auto' }}>
           <ScoreBar teams={teams} cells={cells} size="sm" />
         </div>
-        <div style={{ flex: 'none', pointerEvents: 'auto' }}>
-          <OnlinePill mapId={mapId} teams={teams} me={me} />
-        </div>
         {myTeam && (
           <button
             aria-label={t.profile}
@@ -237,6 +234,23 @@ export default function GameScreen({ mapId, teamId, onBack }: GameScreenProps) {
             <Shield team={myTeam} size={30} />
           </button>
         )}
+      </div>
+
+      {/* Segunda fila: jugadores online (no se superpone con el marcador en 360–390 px) */}
+      <div
+        style={{
+          position: 'absolute',
+          left: 12,
+          right: 12,
+          top: 'calc(env(safe-area-inset-top) + 72px)',
+          display: 'flex',
+          justifyContent: 'center',
+          pointerEvents: 'none',
+        }}
+      >
+        <div style={{ pointerEvents: 'auto' }}>
+          <OnlinePill mapId={mapId} teams={teams} me={me} />
+        </div>
       </div>
 
       <IslandAlert mapId={mapId} teamId={teamId} teams={teams} cells={cells} />

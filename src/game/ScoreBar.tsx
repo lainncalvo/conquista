@@ -1,16 +1,19 @@
 import type { Cell, Team } from '../types'
 import Shield from '../components/Shield'
+import { useLang } from '../i18n'
 
 // F05: escudo + % de celdas de cada equipo. Total = celdas existentes.
 
 export type ScoreBarProps = { teams: Team[]; cells: Map<string, Cell>; size?: 'sm' | 'lg' }
 
-function fmt(pct: number): string {
-  if (pct > 0 && pct < 10) return `${pct.toFixed(1)}%`
-  return `${Math.round(pct)}%`
+function fmtPct(pct: number, lang: 'es' | 'en'): string {
+  const s = pct > 0 && pct < 10 ? pct.toFixed(1) : String(Math.round(pct))
+  return `${lang === 'es' ? s.replace('.', ',') : s}%`
 }
 
 export default function ScoreBar({ teams, cells, size = 'sm' }: ScoreBarProps) {
+  const { lang } = useLang()
+  const fmt = (pct: number) => fmtPct(pct, lang)
   const counts = new Map<string, number>()
   for (const c of cells.values()) {
     if (c.owner) counts.set(c.owner, (counts.get(c.owner) ?? 0) + 1)
