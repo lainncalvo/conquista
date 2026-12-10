@@ -4,7 +4,12 @@ import { fetchAll } from '../lib/fetchAll'
 import { cellKey } from '../lib/geo'
 import type { Cell, MapRow, Team } from '../types'
 
-// Versión inicial (F03): carga mapa, equipos y celdas. F06 agrega realtime.
+// F03: carga mapa, equipos y celdas. F06: realtime (Broadcast `cells:<mapId>`) + recarga de respaldo.
+
+const REFRESH_MS = 15_000
+
+type CellPatch = { x: number; y: number; owner: string | null; threat_team?: string | null; threat_until?: string | null }
+type CellsMessage = { cells?: CellPatch[]; refetch?: boolean }
 
 const CELL_COLUMNS = 'map_id,x,y,owner,is_base,threat_team,threat_until'
 
@@ -67,6 +72,70 @@ export function useCells(mapId: string): {
     })()
     return () => {
       alive = false
+    }
+  }, [mapId])
+
+  // F06: realtime + recarga de respaldo
+  useEffect(() => {
+    let alive = true
+    let reloading = false
+
+    const reload = async () => {
+      if (reloading) return
+      reloading = true
+      try {
+        const c = await loadCells(mapId)
+        if (alive) setCells(c)
+      } catch (e) {
+        console.warn('[cells] recarga falló:', errorText(e))
+      } finally {
+        reloading = false
+      }
+    }
+
+    const channel = supabase
+      .channel('cells:' + mapId)
+      .on('broadcast', { event: 'cells' }, (msg) => {
+        const data = (msg.payload ?? {}) as CellsMessage
+        if (data.refetch) {
+          void reload()
+          return
+        }
+        const list = data.cells ?? []
+        if (list.length === 0) return
+        setCells((prev) => {
+          const next = new Map(prev)
+          for (const p of list) {
+            const k = cellKey(p.x, p.y)
+            const old = prev.get(k)
+            next.set(k, {
+              map_id: mapId,
+              is_base: old?.is_base ?? false,
+              x: p.x,
+              y: p.y,
+              owner: p.owner ?? null,
+              threat_team: p.threat_team ?? null,
+              threat_until: p.threat_until ?? null,
+            })
+          }
+          return next
+        })
+      })
+      .subscribe((status, err) => {
+        console.log('[cells] canal cells:' + mapId + ':', status, err ? errorText(err) : '')
+      })
+
+    const timer = window.setInterval(() => void reload(), REFRESH_MS)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void reload()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+
+    return () => {
+      alive = false
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+      void supabase.removeChannel(channel)
     }
   }, [mapId])
 
