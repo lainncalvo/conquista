@@ -35,6 +35,9 @@ const ESRI_URL =
 const ESRI_ATTR = 'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors'
 const OSM_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 const OSM_ATTR = '© OpenStreetMap contributors'
+// F16: manzanas reales de Rosario como fondo (F17 genera el archivo).
+const MANZANAS_URL = '/manzanas.geojson'
+const MANZANAS_ATTR = 'Manzanas: Municipalidad de Rosario'
 const EMPTY_LINE = '#9aa3b5'
 const MOVE_CANCEL_PX = 10
 // F13: flash al conquistar y cascada del encierro.
@@ -166,8 +169,23 @@ export default function GameMap(props: GameMapProps) {
     // Plan B del mapa base: más de 5 errores de Esri → OSM oscurecido.
     let esriErrors = 0
     let usingOsm = false
+    let manzanasWarned = false
     m.on('error', (e) => {
       const sourceId = (e as unknown as { sourceId?: string }).sourceId
+      if (sourceId === 'manzanas') {
+        // F16: si el archivo no carga, no mostramos nada y seguimos.
+        if (!manzanasWarned) {
+          manzanasWarned = true
+          console.warn('[manzanas] no se pudo cargar', MANZANAS_URL)
+          try {
+            if (m.getLayer('manzanas-line')) m.removeLayer('manzanas-line')
+            if (m.getLayer('manzanas-fill')) m.removeLayer('manzanas-fill')
+          } catch {
+            /* nada */
+          }
+        }
+        return
+      }
       if (sourceId !== 'esri' || usingOsm) return
       esriErrors++
       if (esriErrors <= 5) return
@@ -183,7 +201,7 @@ export default function GameMap(props: GameMapProps) {
             source: 'osm',
             paint: { 'raster-brightness-min': 0.9, 'raster-brightness-max': 0.15, 'raster-saturation': -0.8 },
           },
-          m.getLayer('cells-fill') ? 'cells-fill' : undefined,
+          m.getLayer('manzanas-fill') ? 'manzanas-fill' : m.getLayer('cells-fill') ? 'cells-fill' : undefined,
         )
         setAttribution(OSM_ATTR)
       } catch {
@@ -223,6 +241,34 @@ export default function GameMap(props: GameMapProps) {
           ],
         },
       })
+      // F16: manzanas debajo de las celdas, solo en Rosario y con zoom 13 o más.
+      if (row.id === 'rosario') {
+        try {
+          m.addSource('manzanas', { type: 'geojson', data: MANZANAS_URL, attribution: MANZANAS_ATTR })
+          m.addLayer(
+            {
+              id: 'manzanas-fill',
+              type: 'fill',
+              source: 'manzanas',
+              minzoom: 13,
+              paint: { 'fill-color': '#c9d1e3', 'fill-opacity': 0.07 },
+            },
+            'cells-fill',
+          )
+          m.addLayer(
+            {
+              id: 'manzanas-line',
+              type: 'line',
+              source: 'manzanas',
+              minzoom: 13,
+              paint: { 'line-color': '#8d97ad', 'line-opacity': 0.35, 'line-width': 0.6 },
+            },
+            'cells-fill',
+          )
+        } catch (err) {
+          console.warn('[manzanas] no se pudo agregar la capa', err)
+        }
+      }
       // F13: brillo blanco de 300 ms al conquistar (feature-state `flash` 1 → 0).
       m.addLayer({
         id: 'cells-flash',
@@ -493,6 +539,12 @@ export default function GameMap(props: GameMapProps) {
         }}
       >
         {attribution}
+        {mapRow.id === 'rosario' && (
+          <>
+            <br />
+            {MANZANAS_ATTR}
+          </>
+        )}
       </div>
     </div>
   )
