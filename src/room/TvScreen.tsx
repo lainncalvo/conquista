@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
-import { APP_NAME, TAGLINE } from '../config'
+import { APP_NAME, PUBLIC_URL, TAGLINE } from '../config'
 import { useLang } from '../i18n'
 import { supabase } from '../lib/supabase'
 import { useCells } from '../game/useCells'
@@ -14,8 +14,8 @@ import { usePresence } from './usePresence'
 export type TvScreenProps = { mapId: string }
 
 const TEXT = {
-  es: { scan: 'Escaneá y elegí tu equipo', playing: 'jugando ahora', loading: 'Cargando…' },
-  en: { scan: 'Scan and pick your team', playing: 'playing now', loading: 'Loading…' },
+  es: { scan: 'Escaneá y elegí tu equipo', playing: 'jugando ahora', total: 'jugaron en total', loading: 'Cargando…' },
+  en: { scan: 'Scan and pick your team', playing: 'playing now', total: 'played in total', loading: 'Loading…' },
 }
 
 // Tonos claros para leer sobre el panel oscuro.
@@ -49,7 +49,27 @@ export default function TvScreen({ mapId }: TvScreenProps) {
     return () => window.removeEventListener('resize', onResize)
   }, [])
 
-  const url = `${location.origin}/?map=${mapId}`
+  const isLocal = /^(localhost|127\.|\[::1\])/.test(location.hostname)
+  const url = `${isLocal ? location.origin : PUBLIC_URL}/?map=${mapId}`
+
+  // Jugadores que alguna vez entraron a este mapa (aunque no estén online ahora).
+  const [everPlayed, setEverPlayed] = useState<number | null>(null)
+  useEffect(() => {
+    let alive = true
+    const load = async () => {
+      const { count, error } = await supabase
+        .from('memberships')
+        .select('user_id', { count: 'exact', head: true })
+        .eq('map_id', mapId)
+      if (alive && !error && count !== null) setEverPlayed(count)
+    }
+    void load()
+    const timer = window.setInterval(() => void load(), 10000)
+    return () => {
+      alive = false
+      window.clearInterval(timer)
+    }
+  }, [mapId])
   const shortUrl = url.replace(/^https?:\/\//, '')
 
   useEffect(() => {
@@ -260,6 +280,11 @@ export default function TvScreen({ mapId }: TvScreenProps) {
                 · {presence.byTeam[tm.id] ?? 0} {tm.initials}
               </span>
             ))}
+            {everPlayed !== null && (
+              <span style={{ color: '#C9CED8' }}>
+                · {everPlayed} {t.total}
+              </span>
+            )}
           </div>
         </div>
 
