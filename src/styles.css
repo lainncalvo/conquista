@@ -104,3 +104,23 @@ button, input { font: inherit; color: inherit; }
   -webkit-user-select: none;
   user-select: none;
 }
+
+/* F13: feedback visual. */
+.fx-ring { will-change: transform; }
+.fx-ring-done { animation: fx-ring-pulse 400ms ease-out infinite alternate; }
+@keyframes fx-ring-pulse {
+  from { transform: rotate(-90deg) scale(1); }
+  to { transform: rotate(-90deg) scale(1.15); }
+}
+
+.fx-banner-pop { animation: fx-banner-pop 450ms cubic-bezier(.34, 1.56, .64, 1) both; }
+@keyframes fx-banner-pop {
+  0% { transform: rotate(-3deg) scale(.4); opacity: 0; }
+  60% { transform: rotate(-3deg) scale(1.12); opacity: 1; }
+  80% { transform: rotate(-3deg) scale(.96); }
+  100% { transform: rotate(-3deg) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-ring-done, .fx-banner-pop { animation: none; }
+}
