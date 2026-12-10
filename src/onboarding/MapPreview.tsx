@@ -4,10 +4,10 @@ import GameMap from '../game/GameMap'
 // La tarjeta es baja (188 px): alejamos el zoom para que se vea la ciudad entera.
 const PREVIEW_ZOOM_OUT = 1.1
 
-export type MapPreviewProps = { mapId: string; height: number }
+export type MapPreviewProps = { mapId: string; height: number | string; zoomOut?: number }
 
 // F14: vista previa en vivo del mapa (sin interacción). Reusa useCells y GameMap.
-export default function MapPreview({ mapId, height }: MapPreviewProps) {
+export default function MapPreview({ mapId, height, zoomOut = PREVIEW_ZOOM_OUT }: MapPreviewProps) {
   const { map, teams, cells, loading } = useCells(mapId)
   const ready = !!map && !loading
 
@@ -19,7 +19,7 @@ export default function MapPreview({ mapId, height }: MapPreviewProps) {
           teams={teams}
           cells={cells}
           interactive={false}
-          focus={{ lng: map.view_lng, lat: map.view_lat, zoom: map.view_zoom - PREVIEW_ZOOM_OUT }}
+          focus={{ lng: map.view_lng, lat: map.view_lat, zoom: map.view_zoom - zoomOut }}
         />
       ) : (
         <div className="map-preview-shimmer" style={{ position: 'absolute', inset: 0 }} />
