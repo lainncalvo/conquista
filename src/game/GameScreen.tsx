@@ -133,7 +133,7 @@ export default function GameScreen({ mapId, teamId, onBack }: GameScreenProps) {
           style={{
             position: 'absolute',
             left: '50%',
-            top: 'calc(50% + 48px)',
+            top: 'calc(50% + 96px)',
             transform: 'translateX(-50%)',
             width: 'min(320px, calc(100% - 32px))',
             boxSizing: 'border-box',
