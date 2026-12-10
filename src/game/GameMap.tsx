@@ -1,5 +1,22 @@
+import { useEffect, useRef, useState } from 'react'
+import { Map as MapLibreMap, setWorkerUrl } from 'maplibre-gl'
+// MapLibre 6 busca su worker junto a su .mjs; con Vite (dev y build) esa ruta se rompe.
+// Le pasamos la URL del worker como asset.
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
+import type {
+  ExpressionSpecification,
+  GeoJSONSource,
+  LngLatBoundsLike,
+  MapLayerMouseEvent,
+  MapLayerTouchEvent,
+  MapMouseEvent,
+  MapTouchEvent,
+} from 'maplibre-gl'
+import type { FeatureCollection, Polygon } from 'geojson'
 import type { Cell, MapRow, PressPhase, Team } from '../types'
-// Stub de F03. La feature F05 lo implementa sin cambiar las props (SPEC 12).
+import { cellKey, cellPolygon } from '../lib/geo'
+
+// F05: mapa base girado + una celda por manzana, coloreadas por feature-state (SPEC 11).
 
 export type GameMapProps = {
   map: MapRow
@@ -11,6 +28,397 @@ export type GameMapProps = {
   progress?: Map<string, number>
 }
 
-export default function GameMap(_props: GameMapProps) {
-  return <div>GameMap</div>
+setWorkerUrl(workerUrl)
+
+const ESRI_URL =
+  'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'
+const ESRI_ATTR = 'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors'
+const OSM_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+const OSM_ATTR = '© OpenStreetMap contributors'
+const EMPTY_LINE = '#9aa3b5'
+const MOVE_CANCEL_PX = 10
+
+type CellFC = FeatureCollection<Polygon, { x: number; y: number }>
+
+// Para Newell's el rojo de amenaza es más claro (Guía visual F04).
+function threatColor(t: Team): string {
+  return t.color_primary.toUpperCase() === '#D7263D' ? '#FF3B52' : t.color_primary
+}
+
+function teamMatch(teams: Team[], stateKey: string, pick: (t: Team) => string, fallback: string): ExpressionSpecification {
+  if (teams.length === 0) return fallback as unknown as ExpressionSpecification
+  const pairs: string[] = []
+  for (const t of teams) pairs.push(t.id, pick(t))
+  return ['match', ['coalesce', ['feature-state', stateKey], ''], ...pairs, fallback] as unknown as ExpressionSpecification
+}
+
+function isThreatened(c: Cell, now: number): boolean {
+  return !!c.threat_team && !!c.threat_until && Date.parse(c.threat_until) > now
+}
+
+function cellState(c: Cell, now: number) {
+  return {
+    owner: c.owner ?? '',
+    base: c.is_base,
+    threat: isThreatened(c, now) ? c.threat_team : '',
+  }
+}
+
+function emptyFC(): CellFC {
+  return { type: 'FeatureCollection', features: [] }
+}
+
+export default function GameMap(props: GameMapProps) {
+  const { map: mapRow, cells, interactive, focus, progress } = props
+  const containerRef = useRef<HTMLDivElement>(null)
+  const mapRef = useRef<MapLibreMap | null>(null)
+  const readyRef = useRef(false)
+  const idsRef = useRef<Map<string, number>>(new Map())
+  const appliedRef = useRef<Map<string, Cell>>(new Map())
+  const appliedProgressRef = useRef<Map<string, number>>(new Map())
+  const latestRef = useRef(props)
+  latestRef.current = props
+  const [attribution, setAttribution] = useState(ESRI_ATTR)
+
+  // Crear el mapa (uno solo por montaje).
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el) return
+    const p = latestRef.current
+    const row = p.map
+
+    // Features de las celdas existentes + bbox para maxBounds.
+    const ids = new Map<string, number>()
+    const fc: CellFC = emptyFC()
+    let minLng = Infinity, minLat = Infinity, maxLng = -Infinity, maxLat = -Infinity
+    let id = 0
+    for (const c of p.cells.values()) {
+      const ring = cellPolygon(row, c.x, c.y)
+      for (const [lng, lat] of ring) {
+        if (lng < minLng) minLng = lng
+        if (lng > maxLng) maxLng = lng
+        if (lat < minLat) minLat = lat
+        if (lat > maxLat) maxLat = lat
+      }
+      ids.set(cellKey(c.x, c.y), id)
+      fc.features.push({ type: 'Feature', id, properties: { x: c.x, y: c.y }, geometry: { type: 'Polygon', coordinates: [ring] } })
+      id++
+    }
+    idsRef.current = ids
+    appliedRef.current = new Map()
+    appliedProgressRef.current = new Map()
+
+    let maxBounds: LngLatBoundsLike | undefined
+    if (Number.isFinite(minLng)) {
+      const dx = (maxLng - minLng) * 0.1
+      const dy = (maxLat - minLat) * 0.1
+      maxBounds = [
+        [minLng - dx, minLat - dy],
+        [maxLng + dx, maxLat + dy],
+      ]
+    }
+
+    const center: [number, number] = p.focus ? [p.focus.lng, p.focus.lat] : [row.view_lng, row.view_lat]
+    const zoom = p.focus ? p.focus.zoom : row.view_zoom
+
+    const m = new MapLibreMap({
+      container: el,
+      style: {
+        version: 8,
+        sources: {
+          esri: { type: 'raster', tiles: [ESRI_URL], tileSize: 256, maxzoom: 16 },
+        },
+        layers: [
+          { id: 'bg', type: 'background', paint: { 'background-color': '#0b0d12' } },
+          { id: 'base', type: 'raster', source: 'esri' },
+        ],
+      },
+      center,
+      zoom,
+      bearing: -row.angle_deg,
+      pitch: 0,
+      maxPitch: 0,
+      maxBounds,
+      interactive: p.interactive,
+      attributionControl: false,
+      doubleClickZoom: false,
+      dragRotate: false,
+      pitchWithRotate: false,
+      touchPitch: false,
+    })
+    mapRef.current = m
+    if (p.interactive) {
+      m.touchZoomRotate.disableRotation()
+      m.keyboard.disableRotation()
+    }
+
+    // Plan B del mapa base: más de 5 errores de Esri → OSM oscurecido.
+    let esriErrors = 0
+    let usingOsm = false
+    m.on('error', (e) => {
+      const sourceId = (e as unknown as { sourceId?: string }).sourceId
+      if (sourceId !== 'esri' || usingOsm) return
+      esriErrors++
+      if (esriErrors <= 5) return
+      usingOsm = true
+      try {
+        m.removeLayer('base')
+        m.removeSource('esri')
+        m.addSource('osm', { type: 'raster', tiles: [OSM_URL], tileSize: 256, maxzoom: 19 })
+        m.addLayer(
+          {
+            id: 'base',
+            type: 'raster',
+            source: 'osm',
+            paint: { 'raster-brightness-min': 0.9, 'raster-brightness-max': 0.15, 'raster-saturation': -0.8 },
+          },
+          m.getLayer('cells-fill') ? 'cells-fill' : undefined,
+        )
+        setAttribution(OSM_ATTR)
+      } catch {
+        /* sin mapa base: las celdas siguen */
+      }
+    })
+
+    m.on('load', () => {
+      const teamsNow = latestRef.current.teams
+      m.addSource('cells', { type: 'geojson', data: fc })
+      m.addSource('pressing', { type: 'geojson', data: emptyFC() })
+
+      const hasOwner: ExpressionSpecification = ['!=', ['coalesce', ['feature-state', 'owner'], ''], '']
+      const prog: ExpressionSpecification = ['coalesce', ['feature-state', 'progress'], 0]
+      const threatOn: ExpressionSpecification = ['!=', ['coalesce', ['feature-state', 'threat'], ''], '']
+
+      m.addLayer({
+        id: 'cells-fill',
+        type: 'fill',
+        source: 'cells',
+        paint: {
+          'fill-color': [
+            'case',
+            ['all', ['>', prog, 0], ['!', hasOwner]],
+            '#ffffff',
+            teamMatch(teamsNow, 'owner', (t) => t.color_primary, '#000000'),
+          ],
+          'fill-opacity': [
+            'case',
+            ['>', prog, 0],
+            ['+', 0.3, ['*', 0.55, prog]],
+            ['boolean', ['feature-state', 'base'], false],
+            0.85,
+            hasOwner,
+            0.55,
+            0,
+          ],
+        },
+      })
+      m.addLayer({
+        id: 'cells-line',
+        type: 'line',
+        source: 'cells',
+        paint: {
+          'line-color': teamMatch(teamsNow, 'owner', (t) => t.color_secondary, EMPTY_LINE),
+          'line-opacity': ['case', hasOwner, 0.8, 0.18],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.3, 15, 1],
+        },
+      })
+      // Isla en peligro (F19): halo + borde grueso del color del equipo que rodea.
+      m.addLayer({
+        id: 'cells-threat-halo',
+        type: 'line',
+        source: 'cells',
+        paint: {
+          'line-color': teamMatch(teamsNow, 'threat', threatColor, '#ffffff'),
+          'line-opacity': ['case', threatOn, 0.35, 0],
+          'line-width': 12,
+          'line-blur': 4,
+        },
+      })
+      m.addLayer({
+        id: 'cells-threat',
+        type: 'line',
+        source: 'cells',
+        paint: {
+          'line-color': teamMatch(teamsNow, 'threat', threatColor, '#ffffff'),
+          'line-opacity': ['case', threatOn, 1, 0],
+          'line-width': 4,
+        },
+      })
+      // Celda que se está apretando: borde blanco de 3 px (fuente aparte, Guía visual F04).
+      m.addLayer({
+        id: 'cells-pressing',
+        type: 'line',
+        source: 'pressing',
+        paint: { 'line-color': '#ffffff', 'line-width': 3 },
+      })
+
+      readyRef.current = true
+      syncCells()
+      syncProgress()
+    })
+
+    // Latido del borde de amenaza: 3 → 6 → 3 px cada 1 s, solo si hay amenazas.
+    const pulseTimer = window.setInterval(() => {
+      if (!readyRef.current) return
+      const now = Date.now()
+      // Limpia amenazas vencidas aunque no cambie `cells`.
+      let any = false
+      for (const [key, c] of appliedRef.current) {
+        if (!c.threat_team) continue
+        const id = idsRef.current.get(key)
+        if (id === undefined) continue
+        if (isThreatened(c, now)) any = true
+        else m.setFeatureState({ source: 'cells', id }, { threat: '' })
+      }
+      if (any) {
+        const phase = (now % 1000) / 1000
+        const w = 3 + 3 * Math.sin(phase * Math.PI)
+        m.setPaintProperty('cells-threat', 'line-width', w)
+      }
+    }, 100)
+
+    // Mantener apretado (F07 mide el tiempo).
+    let press: { x: number; y: number; px: number; py: number } | null = null
+    const cancel = () => {
+      if (!press) return
+      const { x, y } = press
+      press = null
+      latestRef.current.onCellPress?.(x, y, 'cancel')
+    }
+    const start = (e: MapLayerMouseEvent | MapLayerTouchEvent) => {
+      const f = e.features?.[0]
+      if (!f) return
+      const x = Number(f.properties?.x)
+      const y = Number(f.properties?.y)
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return
+      cancel()
+      press = { x, y, px: e.point.x, py: e.point.y }
+      latestRef.current.onCellPress?.(x, y, 'start')
+    }
+    const move = (e: MapMouseEvent | MapTouchEvent) => {
+      if (!press) return
+      if (Math.hypot(e.point.x - press.px, e.point.y - press.py) > MOVE_CANCEL_PX) cancel()
+    }
+    const onTouchStartAny = (e: MapTouchEvent) => {
+      if (e.originalEvent.touches.length > 1) cancel()
+    }
+    const onContextMenu = (e: Event) => e.preventDefault()
+
+    if (p.interactive) {
+      m.on('mousedown', 'cells-fill', (e: MapLayerMouseEvent) => {
+        if (e.originalEvent.button === 0) start(e)
+      })
+      m.on('touchstart', 'cells-fill', (e: MapLayerTouchEvent) => {
+        if (e.originalEvent.touches.length === 1) start(e)
+      })
+      m.on('touchstart', onTouchStartAny)
+      m.on('mousemove', move)
+      m.on('touchmove', move)
+      m.on('mouseup', cancel)
+      m.on('touchend', cancel)
+      m.on('touchcancel', cancel)
+      m.on('movestart', cancel)
+      el.addEventListener('contextmenu', onContextMenu)
+    }
+
+    return () => {
+      window.clearInterval(pulseTimer)
+      el.removeEventListener('contextmenu', onContextMenu)
+      readyRef.current = false
+      mapRef.current = null
+      m.remove()
+    }
+    // El mapa se crea una vez por mapa (id). Los cambios de celdas van por feature-state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapRow.id, interactive])
+
+  // Aplica solo las celdas que cambiaron (sin setData).
+  function syncCells() {
+    const m = mapRef.current
+    if (!m || !readyRef.current) return
+    const cur = latestRef.current.cells
+    const applied = appliedRef.current
+    const ids = idsRef.current
+    const now = Date.now()
+    for (const [key, c] of cur) {
+      if (applied.get(key) === c) continue
+      const id = ids.get(key)
+      if (id === undefined) continue
+      m.setFeatureState({ source: 'cells', id }, cellState(c, now))
+      applied.set(key, c)
+    }
+  }
+
+  function syncProgress() {
+    const m = mapRef.current
+    if (!m || !readyRef.current) return
+    const cur = latestRef.current.progress ?? new Map<string, number>()
+    const applied = appliedProgressRef.current
+    const ids = idsRef.current
+    for (const key of [...applied.keys()]) {
+      if (cur.has(key)) continue
+      const id = ids.get(key)
+      if (id !== undefined) m.setFeatureState({ source: 'cells', id }, { progress: 0 })
+      applied.delete(key)
+    }
+    const pressing: CellFC = emptyFC()
+    const row = latestRef.current.map
+    for (const [key, v] of cur) {
+      const id = ids.get(key)
+      if (id === undefined) continue
+      if (applied.get(key) !== v) {
+        m.setFeatureState({ source: 'cells', id }, { progress: v })
+        applied.set(key, v)
+      }
+      if (v > 0) {
+        const [x, y] = key.split(',').map(Number)
+        pressing.features.push({
+          type: 'Feature',
+          properties: { x, y },
+          geometry: { type: 'Polygon', coordinates: [cellPolygon(row, x, y)] },
+        })
+      }
+    }
+    ;(m.getSource('pressing') as GeoJSONSource | undefined)?.setData(pressing)
+  }
+
+  useEffect(() => {
+    syncCells()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cells])
+
+  useEffect(() => {
+    syncProgress()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [progress])
+
+  // Si cambia el foco (por ejemplo, otra base), volar ahí.
+  const focusKey = focus ? `${focus.lng},${focus.lat},${focus.zoom}` : ''
+  useEffect(() => {
+    const m = mapRef.current
+    if (!m || !focus) return
+    const c = m.getCenter()
+    if (Math.abs(c.lng - focus.lng) < 1e-6 && Math.abs(c.lat - focus.lat) < 1e-6) return
+    m.jumpTo({ center: [focus.lng, focus.lat], zoom: focus.zoom })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusKey])
+
+  return (
+    <div className="no-callout" style={{ position: 'absolute', inset: 0, background: '#0b0d12' }}>
+      <div ref={containerRef} style={{ position: 'absolute', inset: 0 }} />
+      <div
+        style={{
+          position: 'absolute',
+          right: 8,
+          bottom: 'calc(env(safe-area-inset-bottom) + 4px)',
+          fontSize: 10,
+          color: '#8A93A5',
+          pointerEvents: 'none',
+          textAlign: 'right',
+        }}
+      >
+        {attribution}
+      </div>
+    </div>
+  )
 }
