@@ -241,6 +241,34 @@ export default function GameMap(props: GameMapProps) {
           ],
         },
       })
+      // F16: manzanas debajo de las celdas, solo en Rosario y con zoom 13 o más.
+      if (row.id === 'rosario') {
+        try {
+          m.addSource('manzanas', { type: 'geojson', data: MANZANAS_URL, attribution: MANZANAS_ATTR })
+          m.addLayer(
+            {
+              id: 'manzanas-fill',
+              type: 'fill',
+              source: 'manzanas',
+              minzoom: 13,
+              paint: { 'fill-color': '#c9d1e3', 'fill-opacity': 0.07 },
+            },
+            'cells-fill',
+          )
+          m.addLayer(
+            {
+              id: 'manzanas-line',
+              type: 'line',
+              source: 'manzanas',
+              minzoom: 13,
+              paint: { 'line-color': '#8d97ad', 'line-opacity': 0.35, 'line-width': 0.6 },
+            },
+            'cells-fill',
+          )
+        } catch (err) {
+          console.warn('[manzanas] no se pudo agregar la capa', err)
+        }
+      }
       // F13: brillo blanco de 300 ms al conquistar (feature-state `flash` 1 → 0).
       m.addLayer({
         id: 'cells-flash',
@@ -283,34 +311,6 @@ export default function GameMap(props: GameMapProps) {
           'line-width': 4,
         },
       })
-      // F16: manzanas debajo de las celdas, solo en Rosario y con zoom 13 o más.
-      if (row.id === 'rosario') {
-        try {
-          m.addSource('manzanas', { type: 'geojson', data: MANZANAS_URL, attribution: MANZANAS_ATTR })
-          m.addLayer(
-            {
-              id: 'manzanas-fill',
-              type: 'fill',
-              source: 'manzanas',
-              minzoom: 13,
-              paint: { 'fill-color': '#c9d1e3', 'fill-opacity': 0.07 },
-            },
-            'cells-fill',
-          )
-          m.addLayer(
-            {
-              id: 'manzanas-line',
-              type: 'line',
-              source: 'manzanas',
-              minzoom: 13,
-              paint: { 'line-color': '#8d97ad', 'line-opacity': 0.35, 'line-width': 0.6 },
-            },
-            'cells-fill',
-          )
-        } catch (err) {
-          console.warn('[manzanas] no se pudo agregar la capa', err)
-        }
-      }
       // Celda que se está apretando: borde blanco de 3 px (fuente aparte, Guía visual F04).
       m.addLayer({
         id: 'cells-pressing',
