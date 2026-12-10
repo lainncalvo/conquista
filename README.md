@@ -5,6 +5,8 @@ A real-time multiplayer territory game where Rosario Central and Newell's Old Bo
 - **Play:** https://conquista-ten.vercel.app
 - **TV mode (for the room projector):** https://conquista-ten.vercel.app/?map=rosario&tv=1
 
+<img src="docs/screenshot.webp" alt="Conquista on a phone: Rosario map with Central (blue) and Newell's (red) blocks" width="320" />
+
 The city is a grid with **one cell per real city block**, rotated 12° to follow Rosario's streets. Rivers and empty areas have no cells.
 
 ## How to play
