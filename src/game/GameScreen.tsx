@@ -15,6 +15,7 @@ import Shield from '../components/Shield'
 import Toast from '../components/Toast'
 import { useConquest } from './useConquest'
 import { usePulse } from './usePulse'
+import type { EnclosedEvent } from '../types'
 
 // F05: pantalla Juego (SPEC 6). Mapa a pantalla completa + UI flotante.
 
@@ -57,6 +58,27 @@ export default function GameScreen({ mapId, teamId, onBack }: GameScreenProps) {
   }, [map, myTeam])
 
   const me = useMemo(() => ({ teamId }), [teamId])
+
+  // F19: isla ganada. Recordamos las celdas rivales que mi equipo rodea (threat_team = mi equipo).
+  // Cuando pasan a mi equipo y la amenaza se borra, mostramos el banner de encierro.
+  const islandRef = useRef<Set<string>>(new Set())
+  const [islandWon, setIslandWon] = useState<EnclosedEvent>(null)
+  useEffect(() => {
+    const pending = islandRef.current
+    let won = 0
+    for (const [k, c] of cells) {
+      if (c.threat_team === teamId) {
+        pending.add(k)
+      } else if (pending.has(k)) {
+        pending.delete(k)
+        if (c.owner === teamId) won++
+      }
+    }
+    for (const k of pending) if (!cells.has(k)) pending.delete(k)
+    if (won > 0) setIslandWon({ count: won, at: Date.now() })
+  }, [cells, teamId])
+  const bannerEvent: EnclosedEvent =
+    islandWon && (!lastEnclosed || islandWon.at > lastEnclosed.at) ? islandWon : lastEnclosed
 
   if (error) {
     return (
@@ -277,7 +299,7 @@ export default function GameScreen({ mapId, teamId, onBack }: GameScreenProps) {
         </div>
       </div>
 
-      <EnclosureBanner event={lastEnclosed} />
+      <EnclosureBanner event={bannerEvent} />
 
       <Toast message={toast} />
 
