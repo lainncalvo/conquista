@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Conquista · Modo TV</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0D12}
+</style>
+</helmet>
+<div style="width: 1920px; height: 1080px; display: flex; background: #0B0D12; font-family: Inter, system-ui, sans-serif; color: #F4F5F7; overflow: hidden">
+
+  <div style="width: 576px; flex: none; box-sizing: border-box; padding: 64px 56px; display: flex; flex-direction: column; align-items: center; text-align: center; border-right: 1px solid #1F2430">
+    <h1 style="margin: 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 104px; line-height: 0.9; letter-spacing: 1px; text-transform: uppercase">Conquista</h1>
+    <p style="margin: 16px 0 0; font-size: 28px; line-height: 1.3; font-weight: 500; color: #C9CED8">Conquistá tu ciudad, cuadra por cuadra.</p>
+    <div style="flex: 1; min-height: 24px"></div>
+    <div style="width: 448px; height: 448px; box-sizing: border-box; padding: 0; border-radius: 28px; overflow: hidden; background: #FFFFFF; box-shadow: 0 0 0 6px rgba(255,255,255,0.08)">
+      <img src="/_blob/f1784a938d62478c5a805733890bb2e0" alt="Código QR para entrar al juego" style="width: 448px; height: 448px; display: block">
+    </div>
+    <div style="margin-top: 28px; font-size: 40px; font-weight: 700; letter-spacing: 0.3px">conquista.vercel.app</div>
+    <div style="margin-top: 14px; display: flex; align-items: center; gap: 14px; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 36px; line-height: 1; text-transform: uppercase; color: #FFD166">
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#FFD166" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"></rect><path d="M11 18h2"></path></svg>
+      Escaneá y elegí tu equipo
+    </div>
+    <div style="flex: 1; min-height: 24px"></div>
+  </div>
+
+  <div style="flex: 1; position: relative; overflow: hidden">
+    <img src="/_blob/5fe06922786c1d11fe6611d3442b165b" alt="Mapa de Rosario en vivo con las celdas de cada equipo" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover">
+
+    <div style="position: absolute; left: 32px; right: 32px; top: 28px; box-sizing: border-box; padding: 20px 32px 18px; border-radius: 20px; background: rgba(16,19,27,0.9); display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; align-items: center; gap: 20px">
+        <img src="/_blob/6c1bcb8f35d81b30a6f48d1fa9308854" alt="Rosario Central" style="width: 64px; height: 64px; object-fit: contain; flex: none; filter: drop-shadow(0 0 2px rgba(255,255,255,0.5)); display: block">
+        <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 40px; text-transform: uppercase; flex: none">Central</span>
+        <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 64px; line-height: 1; font-variant-numeric: tabular-nums; flex: none">26,9%</span>
+        <div style="flex: 1; display: flex; height: 18px; border-radius: 9px; overflow: hidden; background: #222838" aria-hidden="true">
+          <div style="width: 26.9%; background: #1E4FD8"></div>
+          <div style="flex: 1"></div>
+          <div style="width: 27%; background: #D7263D"></div>
+        </div>
+        <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 64px; line-height: 1; font-variant-numeric: tabular-nums; flex: none">27,0%</span>
+        <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 40px; text-transform: uppercase; flex: none">Newell's</span>
+        <img src="/_blob/a615b2931e9d43dd345ec578ebdb5355" alt="Newell's Old Boys" style="width: 64px; height: 64px; object-fit: contain; flex: none; display: block">
+      </div>
+      <div style="display: flex; align-items: center; justify-content: center; gap: 14px; font-size: 28px; font-weight: 600">
+        <span style="width: 14px; height: 14px; border-radius: 50%; background: #3DDC84"></span>
+        <span><b>23</b> jugando ahora</span>
+        <span style="color: #6B7385">·</span>
+        <span style="color: #8FB0FF; font-weight: 700">12 RC</span>
+        <span style="color: #6B7385">·</span>
+        <span style="color: #FF7A8A; font-weight: 700">11 NOB</span>
+      </div>
+    </div>
+
+    <div style="position: absolute; right: 32px; bottom: 32px; width: 540px; box-sizing: border-box; padding: 22px 26px 14px; border-radius: 20px; background: rgba(16,19,27,0.9); display: flex; flex-direction: column; gap: 12px">
+      <div style="font-size: 18px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: #A3ABBA">Últimas jugadas</div>
+      <sc-for list="{{feed}}" as="f" hint-placeholder-count="5">
+        <div style="display: flex; align-items: center; gap: 14px; font-size: 24px; line-height: 1.3">
+          <span style="width: 14px; height: 14px; flex: none; border-radius: 4px; background: {{f.color}}"></span>
+          <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><b>{{f.who}}</b> {{f.what}}</span>
+          <span style="font-size: 20px; color: #A3ABBA; flex: none">{{f.when}}</span>
+        </div>
+      </sc-for>
+      <div style="font-size: 13px; color: #8A93A5; text-align: right">Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors</div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const C = '#1E4FD8', N = '#D7263D';
+    const feed = [
+      ['Rosarino10', 'encerró 12 celdas', 'ahora', C],
+      ['Lepra_77', 'conquistó 1 celda', '3 s', N],
+      ['Canalla22', 'robó 1 celda', '8 s', C],
+      ['Parque_NOB', 'conquistó 1 celda', '12 s', N],
+      ['Arroyito9', 'conquistó 1 celda', '19 s', C],
+    ].map(([who, what, when, color]) => ({ who, what, when, color }));
+    return { feed };
+  }
+}
+</script>
+</body>
+</html>
