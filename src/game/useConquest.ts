@@ -42,6 +42,8 @@ export function useConquest(args: {
   teamId: string
   cells: Map<string, Cell>
   setCellLocal: (c: Cell) => void
+  // F12: opcional, avisa a los demás que empezamos a apretar una celda.
+  sendTap?: (x: number, y: number, teamId: string) => void
 }): {
   onCellPress: (x: number, y: number, phase: PressPhase) => void
   progress: Map<string, number>
@@ -63,6 +65,8 @@ export function useConquest(args: {
   textRef.current = TEXT[lang]
   const setCellLocalRef = useRef(setCellLocal)
   setCellLocalRef.current = setCellLocal
+  const sendTapRef = useRef(args.sendTap)
+  sendTapRef.current = args.sendTap
 
   const showToast = useCallback((msg: string) => {
     setToast(msg)
@@ -204,6 +208,7 @@ export function useConquest(args: {
         sending: false,
       }
       navigator.vibrate?.(10)
+      sendTapRef.current?.(x, y, teamId)
       cancelAnimationFrame(rafRef.current)
       rafRef.current = requestAnimationFrame(tick)
     },

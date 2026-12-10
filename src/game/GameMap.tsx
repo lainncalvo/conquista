@@ -26,6 +26,8 @@ export type GameMapProps = {
   focus?: { lng: number; lat: number; zoom: number }
   onCellPress?: (x: number, y: number, phase: PressPhase) => void
   progress?: Map<string, number>
+  // F12: pulsos de otros jugadores (cellKey → equipo atacante).
+  pulses?: Map<string, { teamId: string; at: number }>
 }
 
 setWorkerUrl(workerUrl)
@@ -41,6 +43,8 @@ const MOVE_CANCEL_PX = 10
 const FLASH_MS = 300
 const CASCADE_STEP_MS = 40
 const CASCADE_MAX_MS = 700
+// F12: pulso de ataque de otro jugador.
+const PULSE_MS = 800
 
 function reducedMotion(): boolean {
   return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -77,7 +81,7 @@ function emptyFC(): CellFC {
 }
 
 export default function GameMap(props: GameMapProps) {
-  const { map: mapRow, cells, interactive, focus, progress } = props
+  const { map: mapRow, cells, interactive, focus, progress, pulses } = props
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const readyRef = useRef(false)
@@ -87,6 +91,7 @@ export default function GameMap(props: GameMapProps) {
   const flashRef = useRef<Map<number, number>>(new Map())
   const flashRafRef = useRef(0)
   const fxTimersRef = useRef<Set<number>>(new Set())
+  const appliedPulseRef = useRef<Map<string, number>>(new Map())
   const latestRef = useRef(props)
   latestRef.current = props
   const [attribution, setAttribution] = useState(ESRI_ATTR)
@@ -265,6 +270,18 @@ export default function GameMap(props: GameMapProps) {
           'line-width': 4,
         },
       })
+      // F12: pulso de ataque de otro jugador (borde grueso del color del atacante).
+      m.addLayer({
+        id: 'cells-pulse',
+        type: 'line',
+        source: 'cells',
+        paint: {
+          'line-color': teamMatch(teamsNow, 'pulse', (t) => t.color_primary, '#ffffff'),
+          'line-opacity': ['case', ['!=', ['coalesce', ['feature-state', 'pulse'], ''], ''], 0.95, 0],
+          'line-width': 5,
+          'line-blur': 1,
+        },
+      })
       // Celda que se está apretando: borde blanco de 3 px (fuente aparte, Guía visual F04).
       m.addLayer({
         id: 'cells-pressing',
@@ -276,6 +293,7 @@ export default function GameMap(props: GameMapProps) {
       readyRef.current = true
       syncCells()
       syncProgress()
+      syncPulses()
     })
 
     // Latido del borde de amenaza: 3 → 6 → 3 px cada 1 s, solo si hay amenazas.
@@ -349,6 +367,7 @@ export default function GameMap(props: GameMapProps) {
       flashRef.current.clear()
       for (const t of fxTimersRef.current) window.clearTimeout(t)
       fxTimersRef.current.clear()
+      appliedPulseRef.current.clear()
       el.removeEventListener('contextmenu', onContextMenu)
       readyRef.current = false
       mapRef.current = null
@@ -461,6 +480,34 @@ export default function GameMap(props: GameMapProps) {
     syncCells()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cells])
+
+  function syncPulses() {
+    const m = mapRef.current
+    if (!m || !readyRef.current) return
+    const cur = latestRef.current.pulses
+    if (!cur) return
+    const applied = appliedPulseRef.current
+    for (const [key, p] of cur) {
+      if (applied.get(key) === p.at) continue
+      const id = idsRef.current.get(key)
+      if (id === undefined) continue
+      applied.set(key, p.at)
+      m.setFeatureState({ source: 'cells', id }, { pulse: p.teamId })
+      const at = p.at
+      const t = window.setTimeout(() => {
+        fxTimersRef.current.delete(t)
+        if (mapRef.current !== m || appliedPulseRef.current.get(key) !== at) return
+        appliedPulseRef.current.delete(key)
+        m.setFeatureState({ source: 'cells', id }, { pulse: '' })
+      }, PULSE_MS)
+      fxTimersRef.current.add(t)
+    }
+  }
+
+  useEffect(() => {
+    syncPulses()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pulses])
 
   useEffect(() => {
     syncProgress()

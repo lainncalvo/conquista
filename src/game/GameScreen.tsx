@@ -13,6 +13,7 @@ import Feed from '../room/Feed'
 import Shield from '../components/Shield'
 import Toast from '../components/Toast'
 import { useConquest } from './useConquest'
+import { usePulse } from './usePulse'
 
 // F05: pantalla Juego (SPEC 6). Mapa a pantalla completa + UI flotante.
 
@@ -32,7 +33,8 @@ export default function GameScreen({ mapId, teamId, onBack }: GameScreenProps) {
   const t = TEXT[lang]
   const { map, teams, cells, loading, error, setCellLocal } = useCells(mapId)
   const [profileOpen, setProfileOpen] = useState(false)
-  const { onCellPress, progress, lastEnclosed, toast } = useConquest({ mapId, teamId, cells, setCellLocal })
+  const { sendTap, pulses } = usePulse(mapId)
+  const { onCellPress, progress, lastEnclosed, toast } = useConquest({ mapId, teamId, cells, setCellLocal, sendTap })
 
   // Posición del dedo para el anillo de 80 px.
   const fingerRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 })
@@ -93,6 +95,7 @@ export default function GameScreen({ mapId, teamId, onBack }: GameScreenProps) {
           focus={focus}
           onCellPress={onCellPress}
           progress={progress}
+          pulses={pulses}
         />
       </div>
 
