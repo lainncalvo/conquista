@@ -30,3 +30,4 @@ supabase/.temp
 scripts/data/
 .DS_Store
 .claude/
+.vercel
