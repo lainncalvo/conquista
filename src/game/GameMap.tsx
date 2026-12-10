@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Map as MapLibreMap } from 'maplibre-gl'
+import { Map as MapLibreMap, setWorkerUrl } from 'maplibre-gl'
+// MapLibre 6 busca su worker junto a su .mjs; con Vite (dev y build) esa ruta se rompe.
+// Le pasamos la URL del worker como asset.
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import type {
   ExpressionSpecification,
   GeoJSONSource,
@@ -24,6 +27,8 @@ export type GameMapProps = {
   onCellPress?: (x: number, y: number, phase: PressPhase) => void
   progress?: Map<string, number>
 }
+
+setWorkerUrl(workerUrl)
 
 const ESRI_URL =
   'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'
